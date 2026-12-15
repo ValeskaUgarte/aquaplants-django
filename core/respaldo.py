@@ -94,5 +94,7 @@ def restaurar(ruta):
 
 
 def respaldo_diario_pendiente(horas=24):
+    if os.environ.get("AQ_RESPALDO_AUTOMATICO", "1") == "0":   # p. ej. en Render: su disco se borra en cada reinicio
+        return False
     r = listar()
     return not r or time.time() - r[-1].stat().st_mtime > horas * 3600
