@@ -176,6 +176,16 @@ async function vApi(zona) {
   return { refrescar: cargar, cada: 5000 };
 }
 
+/*  Simulación: cada falla lleva su icono en color y, mientras está activa en el equipo elegido, su botón queda marcado  */
+const ICONO_ESCENARIO = { agua_emergencia: 'emergencia-agua-c', falta_agua: 'falta-agua-c', exceso_agua: 'exceso-agua-c', falla_bomba: 'falla-bomba-c', falta_nutrientes: 'falta-nutrientes-c',
+  falta_nitrogeno: 'falta-nitrogeno-c', exceso_nutrientes: 'exceso-nutrientes-c', falta_luz: 'falta-luz-c', exceso_luz: 'exceso-luz-c', gas_amoniaco: 'gas-amoniaco-c', gas_co2: 'gas-co2-c',
+  ph_acido: 'ph-acido-c', ph_alcalino: 'ph-alcalino-c', calor: 'temperatura-alta-c', humedad_alta: 'humedad-alta-c', humedad_baja: 'humedad-baja-c', helada: 'helada-c',
+  sin_comunicacion: 'sin-comunicacion-prolongada-c' };
+function botonEscenario(e, activo, clase, deshabilitado, alTocar) {
+  return el('button', { type: 'button', class: `${clase} boton-escenario${activo ? ' activo' : ''}`, 'aria-pressed': activo ? 'true' : 'false', disabled: deshabilitado, onclick: alTocar },
+    ICO(ICONO_ESCENARIO[e.codigo] || 'alerta-detectada-c', 'ico-esc'), el('span', { class: 'esc-txt' }, e.etiqueta), activo ? el('span', { class: 'esc-marca' }, '✓ Activa') : null);
+}
+
 /*  Órdenes de trabajo del técnico: lo nuevo (asignado o en la bolsa), lo que está haciendo y lo ya cerrado  */
 async function vOrdenesTecnico(zona) {
   const kp = el('div', { class: 'kpis ot-kpis' }), seg = el('div', { class: 'segmento ot-seg' }), lista = el('div', { class: 'lista-ot' });

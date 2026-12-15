@@ -215,3 +215,9 @@ details.proceso > summary { cursor:pointer; font-weight:700; color:#0b6e4f; padd
 .ot-pasos .ico-paso { width:1.7rem; height:1.7rem; }
 .card-informe h4 .ico-btn, .card-informe h5 .ico-btn, .ot-titulo .ico-btn, .mantencion-cab .ico-btn { vertical-align:middle; margin-right:.4rem; }
 .ot-titulo .ico-btn, .mantencion-cab .ico-btn { width:1.6rem; height:1.6rem; }
+
+/* Pantalla de error con número y «olvidé mi contraseña» (desde main 27df902) */
+.error-interno { text-align:center; padding:3rem 1rem; display:grid; gap:.6rem; justify-items:center; }
+.error-interno-num { font-size:5rem; font-weight:800; color:#0b6e4f; margin:0; line-height:1; }
+.error-interno h2 { margin:0; }
+.boton-texto.olvide { display:block; margin:.4rem auto 0; text-decoration:underline; }

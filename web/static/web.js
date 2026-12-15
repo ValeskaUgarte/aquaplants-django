@@ -45,6 +45,7 @@ async function enrutar() {
   const [ruta, a, b] = partes;
   document.querySelectorAll('#menu a[data-h]').forEach((n) => n.classList.toggle('activo', (ruta === '' && n.dataset.h === '#/') || (ruta === 'administracion' && a === 'informes' ? n.dataset.h === '#/administracion/informes' : (ruta !== '' && n.dataset.h === `#/${ruta === 'instalacion' ? '' : ruta}` && ruta !== 'instalacion'))));
   const rol = AQ.usuario.rol;
+  const error = (codigo) => (z) => { vaciar(z).append(pantallaErrorNumero(codigo)); };         // 403: sin permiso · 404: la sección no existe
   const vistas = {
     '': () => (rol === 'tecnico' ? vServicioTecnico(zona) : vPanel()), servicio: () => vServicioTecnico(zona), ubicacion: () => vUbicacion(zona), estadisticas: () => vEstadisticas(zona),
     instalacion: () => vInstalacion(a, b || 'estado'), alertas: () => vAlertasPagina(a), seguimiento: () => (esOperativo(rol) ? vPanel() : vSeguimiento()),
@@ -55,7 +56,7 @@ async function enrutar() {
   vaciar(contenido).append(zona);
   const solo = { tecnico: ['', 'servicio', 'ubicacion', 'estadisticas', 'cuenta'] };            // el técnico solo ve sus solicitudes, sus equipos y su cuenta
   try {
-    const r = await (vistas[solo[rol] && !solo[rol].includes(ruta) ? '' : ruta] || vistas[''])(zona);
+    const r = await (solo[rol] && !solo[rol].includes(ruta) ? error(403) : (vistas[ruta] || error(404)))(zona);
     if (mio !== vistaActiva) return;
     if (r && r.refrescar) temporizador = setInterval(async () => { if (mio === vistaActiva) { try { await r.refrescar(); } catch { /* reintenta */ } } }, r.cada || 5000);
   } catch (e) { if (mio === vistaActiva) vaciar(zona).append(aviso('error', mensajeError(e))); }
@@ -303,7 +304,6 @@ async function vSimulacion() {
   const cargar = async () => {
     const s = await api.get('/simulacion');
     const ejecutar = async (accion, extra, ok) => { try { await api.post('/simulacion/accion', { accion, ...(extra || {}) }); if (ok) mostrarAviso(ok, 'ok'); await cargar(); } catch (e) { mostrarAviso(mensajeError(e), 'error'); } };
-    const etiqueta = Object.fromEntries((s.escenarios || []).map((e) => [e.codigo, e.etiqueta]));
     if (!vSimulacion.disp || !s.dispositivos.some((d) => d.codigo === vSimulacion.disp)) vSimulacion.disp = s.dispositivos[0] && s.dispositivos[0].codigo;
     if (document.activeElement && document.activeElement.id === 'sim-disp') return;
     if (!s.disponible) { vaciar(z).append(encabezado('Simulación'), aviso('info', 'La simulación no está activa en este servidor (AQ_SIMULACION=0 o dispositivos reales conectados).')); return; }
@@ -313,7 +313,7 @@ async function vSimulacion() {
       el('p', { class: 'ayuda' }, 'Cada cultivo tiene su dispositivo virtual. Envían mediciones firmadas al mismo endpoint que usaría un dispositivo físico; para pasar a hardware real solo se pausa la simulación.'),
       el('section', { class: 'panel-form' }, el('h3', {}, 'Provocar una falla del cultivo'),
         el('p', { class: 'ayuda' }, 'La alerta aparece en segundos y la falla se mantiene hasta que alguien registra «Sí, quedó solucionado» (o se termina aquí). «Sin comunicación» aparece cuando pasan los minutos del parámetro correspondiente.'),
-        el('label', { class: 'campo' }, el('span', {}, 'Cultivo / dispositivo'), el('select', { id: 'sim-disp', onchange: (e) => { vSimulacion.disp = e.target.value; } },
+        el('label', { class: 'campo' }, el('span', {}, 'Cultivo / dispositivo'), el('select', { id: 'sim-disp', onchange: (e) => { vSimulacion.disp = e.target.value; e.target.blur(); cargar(); } },
           s.dispositivos.map((d) => el('option', { value: d.codigo, selected: d.codigo === vSimulacion.disp }, `${d.cultivo} · ${d.codigo}`)))),
         el('div', { class: 'botones-escenario' }, (s.escenarios || []).map((e) => el('button', { type: 'button', class: 'boton-secundario' + (actual === e.codigo ? ' marcado' : ''), 'aria-pressed': String(actual === e.codigo), disabled: !s.activa,
           onclick: () => ejecutar('escenario', { escenario: e.codigo, dispositivo: vSimulacion.disp }, `Falla provocada: ${e.etiqueta}`) }, e.etiqueta)),
