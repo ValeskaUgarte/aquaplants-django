@@ -27,7 +27,7 @@ const RELE = (() => {
   
   const m = location.hostname.match(/^([a-z0-9-]+)\.(web\.app|firebaseapp\.com)$/);
   if (m) return `https://${m[1]}-default-rtdb.firebaseio.com`;
-  // Pruebas desde un navegador: /movil?rele=https://aquaplants-370b7-default-rtdb.firebaseio.com/. Solo se aceptan bases de Firebase
+  // Pruebas desde un navegador: /movil?rele=https://aquaplantsdb-default-rtdb.firebaseio.com/. Solo se aceptan bases de Firebase
   // (o la base local): un enlace con otra dirección podría desviar la contraseña a un sitio ajeno.
   const q = new URLSearchParams(location.search).get('rele');
   const ok = q && /^(https:\/\/[a-z0-9-]+\.(firebaseio\.com|[a-z0-9-]+\.firebasedatabase\.app)|http:\/\/(127\.0\.0\.1|localhost):\d+)\/?$/.test(q);
@@ -44,8 +44,9 @@ function esperarRespuesta(id, limiteMs) {
       if (listo) return; listo = true; clearTimeout(tope); clearTimeout(respaldo); clearInterval(sondeo); if (es) es.close();
       if (err) reject(err); else resolve(v);
     };
-    const tope = setTimeout(() => fin(null, new ErrorApi('El servidor AquaPlants no respondió a través de Firebase. Revisa que el computador tenga '
-      + 'internet y esté ejecutando «python manage.py runserver».', 'servidor_no_responde')), limiteMs);
+    const tope = setTimeout(() => fin(null, new ErrorApi('El servidor AquaPlants no respondió a través de Firebase. Si está en Render y estaba '
+      + 'dormido, espera unos segundos y vuelve a intentar; si corre en un computador, revisa que tenga internet y esté ejecutando '
+      + '«python manage.py runserver».', 'servidor_no_responde')), limiteMs);
     const revisar = async () => { try { const x = await (await fetch(url, { cache: 'no-store' })).json(); if (x && x.s) fin(x); } catch { /* se reintenta */ } };
     const sondear = () => { if (!sondeo && !listo) { sondeo = setInterval(revisar, 400); revisar(); } };
     if (window.EventSource && RELE.startsWith('https://')) {   // tiempo real (Server-Sent Events de Firebase); si falla, se consulta cada 0,4 s
@@ -59,7 +60,20 @@ function esperarRespuesta(id, limiteMs) {
   });
 }
 
+/* Render (plan gratuito) suspende el servidor tras unos minutos sin visitas HTTP, y las peticiones por Firebase no lo despiertan.
+   Antes de pedir algo (como máximo una vez por minuto) se lee la dirección que el servidor publicó en config/servidor y se le hace
+   una visita HTTPS: si estaba dormido, despierta y atiende el relé (tarda unos 30–60 s la primera vez). */
+let _ultimoDespertar = 0;
+function despertarServidor() {
+  if (Date.now() - _ultimoDespertar < 60000) return;
+  _ultimoDespertar = Date.now();
+  fetch(`${RELE}/config/servidor/url.json`, { cache: 'no-store' }).then((r) => r.json()).then((u) => {
+    if (typeof u === 'string' && /^https:\/\/[a-z0-9.-]+(:\d+)?\/?$/i.test(u)) fetch(`${u.replace(/\/+$/, '')}/`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
+  }).catch(() => {});
+}
+
 async function pedirRele(metodo, ruta, cuerpo) {
+  despertarServidor();
   const id = `${String(Date.now()).padStart(13, '0')}_${hexAleatorio(16)}`;
   const sol = { m: metodo, r: '/api' + ruta, ts: { '.sv': 'timestamp' }, d: Rele.equipo, ua: navigator.userAgent.slice(0, 200) };
   if (cuerpo !== undefined) sol.b = JSON.stringify(cuerpo);
@@ -70,7 +84,7 @@ async function pedirRele(metodo, ruta, cuerpo) {
   catch { throw new ErrorApi('Sin conexión a internet: el celular no pudo llegar a Firebase.', 'sin_internet'); }
   if (!w.ok) throw new ErrorApi(`Firebase rechazó la petición (HTTP ${w.status}). Las reglas de la base deben incluir «relay» `
     + '(se publican solas al iniciar el servidor; ver docs/conexion-movil.md).', 'firebase_reglas');
-  const r = await esperarRespuesta(id, 30000);
+  const r = await esperarRespuesta(id, 60000);          // 60 s: da tiempo a que Render despierte
   fetch(`${RELE}/relay/resp/${id}.json`, { method: 'DELETE' }).catch(() => {});
   if ('k' in r) { Rele.token = r.k || null; _local.guardar('aq_token', Rele.token); }
   return r;
