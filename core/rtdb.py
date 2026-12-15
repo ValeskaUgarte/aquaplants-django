@@ -6,12 +6,15 @@ Dos modos, mismo código:
                     y guarda en data/rtdb-local.json. Sirve para trabajar/mostrar sin internet.
 """
 import logging
+import re
 import threading
 import time
 from pathlib import Path
 
 import requests
 from django.conf import settings
+
+from core.util import es_ms, fecha_legible
 
 log = logging.getLogger("aquaplants.rtdb")
 SCOPES = ["https://www.googleapis.com/auth/firebase.database", "https://www.googleapis.com/auth/userinfo.email"]
@@ -28,6 +31,86 @@ def _a_dict(x):
     if isinstance(x, list):
         return {str(i): v for i, v in enumerate(x) if v is not None}
     return x
+
+
+# ---------------------------------------------------------------- fechas legibles en la base
+# Los instantes se guardan como milisegundos (así se ordenan y se consultan por rango), pero en la consola de Firebase eso no se entiende.
+# Por eso, al escribir, cada campo con un instante recibe al lado su versión legible en hora de Chile: «creado_en» -> «creado_en_legible»,
+# y cada medición o ubicación lleva su «fecha_hora» (sale de su clave). Quien lee ignora estos campos extra.
+_SIN_ANOTAR = ("relay/",)          # peticiones temporales de la app: no vale la pena
+_CLAVE_CON_INSTANTE = re.compile(r"^(mediciones|ubicaciones)/[^/]+/(\d{13})")
+
+
+# Códigos -> nombres: junto a cada campo que guarda un código (usuario_id, sensor_id, creada_por…) se agrega «<campo>_legible» con el nombre claro.
+_COLECCION_DE = {"usuario_id": "usuarios", "tecnico_id": "usuarios", "propietario_id": "usuarios", "por": "usuarios", "uid": "usuarios",
+                 "instalacion_id": "instalaciones", "cultivo_id": "cultivos", "dispositivo_id": "dispositivos", "sensor_id": "sensores",
+                 "planta_id": "plantas", "equipo_id": "equipos", "tipo_sensor_id": "tipos_sensor"}
+_ENTIDAD_DE = {"usuario": "usuarios", "dispositivo": "dispositivos", "sensor": "sensores", "instalacion": "instalaciones", "cultivo": "cultivos"}
+_LISTAS_DE_IDS = {"instalaciones": "instalaciones", "dispositivos": "dispositivos", "cultivos": "cultivos"}
+
+
+def nombre_de(coleccion, id_):
+    """Nombre claro de un registro, o None si no se sabe (nunca falla: un nombre faltante no debe impedir guardar)."""
+    try:
+        from core import repo
+        r = repo.col(coleccion).get(id_)
+        if not r:
+            return None
+        if coleccion == "usuarios":
+            return f"{r.get('nombre', '')} ({r.get('rol', '')})".strip()
+        if coleccion == "dispositivos":
+            return r.get("codigo")
+        if coleccion == "sensores":
+            d = repo.col("dispositivos").get(r.get("dispositivo_id"), {}).get("codigo")
+            return f"{r.get('nombre') or r.get('codigo')}" + (f" [{d}]" if d else "")
+        return r.get("nombre") or r.get("codigo")
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _anotar_registro(d):
+    if not isinstance(d, dict) or ".sv" in d:
+        return d
+    salida, extra = {}, {}
+    for k, v in d.items():
+        if isinstance(v, dict):
+            v = _anotar_registro(v)
+        salida[k] = v
+        if str(k).endswith("_legible"):
+            continue
+        if es_ms(v):
+            extra[f"{k}_legible"] = fecha_legible(v)
+        elif isinstance(v, str) and v:
+            col = _COLECCION_DE.get(k) or ("usuarios" if str(k).endswith("_por") else None)
+            if k == "entidad_id":
+                col = _ENTIDAD_DE.get(d.get("entidad"))
+            n = nombre_de(col, v) if col else None
+            if n:
+                extra[f"{k}_legible"] = n
+        elif k in _LISTAS_DE_IDS and isinstance(v, dict) and v and all(x is True for x in v.values()):
+            nombres = [n for n in (nombre_de(_LISTAS_DE_IDS[k], i) for i in v) if n]
+            if nombres:
+                extra[f"{k}_legible"] = ", ".join(sorted(nombres))
+    salida.update(extra)
+    return salida
+
+
+def anotar_fechas(mapa):
+    """Devuelve una copia de {ruta: valor} con las fechas legibles agregadas (nunca modifica el original)."""
+    salida = {}
+    for ruta, v in mapa.items():
+        if v is None or ruta.startswith(_SIN_ANOTAR):
+            salida[ruta] = v
+            continue
+        if isinstance(v, dict):
+            v = _anotar_registro(v)
+            m = _CLAVE_CON_INSTANTE.match(ruta)
+            if m and ruta.count("/") == 2 and "fecha_hora" not in v and ".sv" not in v:
+                v = {**v, "fecha_hora": fecha_legible(int(m.group(2)))}
+        elif es_ms(v) and "/" in ruta and not ruta.endswith("_legible"):
+            salida[f"{ruta}_legible"] = fecha_legible(v)
+        salida[ruta] = v
+    return salida
 
 
 class ClienteRTDB:
@@ -97,12 +180,12 @@ class ClienteRTDB:
 
     # ---------------------------------------------------------------- escritura
     def set(self, path, valor):
-        self._pedir("PUT", path, cuerpo=valor)
+        self._pedir("PUT", path, cuerpo=anotar_fechas({path: valor})[path])
 
     def update(self, mapa):
         """Escritura atómica multi-ruta: {"a/b": 1, "c/d": None (borra)}."""
         if mapa:
-            self._pedir("PATCH", "", cuerpo=mapa)
+            self._pedir("PATCH", "", cuerpo=anotar_fechas(mapa))
 
     def borrar(self, path):
         self._pedir("DELETE", path)

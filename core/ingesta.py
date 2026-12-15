@@ -13,7 +13,7 @@ from django.conf import settings
 from core import alertas, cache_micro, notificaciones, repo, seguridad
 from core.http import Campo, ErrorApi, entero, fecha_iso, numero, texto, validar
 from core.rtdb import rtdb
-from core.util import ahora_ms, clave_ms, distancia_m
+from core.util import ahora_ms, clave_ms, distancia_m, ult_ts
 
 PATRON_CODIGO = r"[A-Za-z0-9_-]{2,40}"
 PATRON_SENSOR = r"[A-Za-z0-9_-]{1,40}"
@@ -56,7 +56,7 @@ def registrar_ubicacion(disp, gps, mapa, ahora, origen="gps"):
     mov = distancia_m(prev["lat"], prev["lng"], gps["lat"], gps["lng"]) if prev else None
     ubic = {**gps, "origen": origen, "actualizada_en": ahora, "guardada_en": (prev or {}).get("guardada_en", 0)}
     if prev is None or mov >= 30 or origen == "manual" or ahora - ubic["guardada_en"] >= 30 * 60_000:
-        mapa[f"ubicaciones/{disp['id']}/{clave_ms(ahora)}"] = {"lat": gps["lat"], "lng": gps["lng"], "p": gps.get("precision"), "o": origen}
+        mapa[f"ubicaciones/{disp['id']}/{clave_ms(ahora)}"] = {"lat": gps["lat"], "lng": gps["lng"], "precision": gps.get("precision"), "origen": origen}
         ubic["guardada_en"] = ahora
     mapa[f"dispositivos/{disp['id']}/ubicacion"] = ubic
     if mov is not None and mov >= 100:
@@ -107,7 +107,7 @@ def _cargar_ultima():
     global _ultima
     with _lock:
         if _ultima is None:
-            _ultima = {k: v["ts"] for k, v in rtdb().get("ultima", {}).items()}
+            _ultima = {k: ult_ts(v) for k, v in rtdb().get("ultima", {}).items()}
         return _ultima
 
 
@@ -210,15 +210,14 @@ def procesar_lote(disp, lote, *, origen="api", actualizar_estado=True):
         existentes.add(ident)
         resultado["aceptadas"] += 1
         mapa[f"mediciones/{s['id']}/{ident[1]}"] = {
-            "v": m["valor"], **({"e": "diferido"} if m["estado_conexion"] == "diferido" else {}),
-            **({"o": origen} if origen != "api" else {})}
+            "valor": m["valor"], "estado_conexion": m["estado_conexion"], "origen": "dispositivo" if origen == "api" else origen}
         hora = datetime.fromtimestamp(m["t"] / 1000, timezone.utc).strftime("%Y%m%d%H")
         contadores[hora] = contadores.get(hora, 0) + 1
         diferidas += m["estado_conexion"] == "diferido"
         if m["t"] < ultimas.get(s["id"], 0):
             continue                                  # dato fuera de orden: queda en el histórico, no altera alertas
         ultimas[s["id"]] = m["t"]
-        nuevas_ultima[s["id"]] = {"ts": m["t"], "valor": m["valor"], "conexion": m["estado_conexion"]}
+        nuevas_ultima[s["id"]] = {"medido_en": m["t"], "valor": m["valor"], "estado_conexion": m["estado_conexion"]}
         aplicables = [r for r in reglas if r.get("sensor_id") == s["id"] or (not r.get("sensor_id") and r.get("tipo_sensor_id") == s["tipo_sensor_id"])]
         # Un mismo valor puede incumplir varias reglas hacia el mismo lado (nivel bajo, crítico y emergencia): se alerta solo la más grave
         # (mayor severidad; a igual severidad, la de umbral más extremo) para no llenar el cultivo de alertas repetidas.
@@ -276,7 +275,7 @@ def procesar_lote(disp, lote, *, origen="api", actualizar_estado=True):
         raise
     notificaciones.despachar_push()
     with _lock:
-        _ultima.update({sid: u["ts"] for sid, u in nuevas_ultima.items()})
+        _ultima.update({sid: u["medido_en"] for sid, u in nuevas_ultima.items()})
         for sid, k in existentes:
             r = _recientes.setdefault(sid, set())
             r.add(k)

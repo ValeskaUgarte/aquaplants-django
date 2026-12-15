@@ -6,7 +6,6 @@ const est = { tab: 'hoy', filtro: 'abiertas' };
 let contenido, tabs, cabPunto, datos = null, conocidas = null, temporizador = null, hojaVivos = [];
 const pila = [];                                             // pantallas abiertas encima de la principal
 const esAdmin = () => AQ.usuario.rol === 'administrador';
-const esCliente = () => AQ.usuario.rol === 'cliente';
 const esTecnico = () => AQ.usuario.rol === 'tecnico';
 const esSupervision = () => ['supervisor', 'administrador'].includes(AQ.usuario.rol);
 const LECTURAS_CLAVE = ['nivel_agua', 'nutrientes', 'luz_intensidad', 'ph', 'temperatura', 'caudal', 'co2'];
@@ -474,8 +473,9 @@ function vCuenta() {
     el('div', { class: 'tarjeta' }, el('h3', {}, 'Cambiar contraseña'), el('p', {}, a), el('p', {}, n),
       el('button', { class: 'boton sec', type: 'button', onclick: async () => { try { await api.post('/auth/password', { actual: a.value, nueva: n.value }); a.value = n.value = ''; vaciar(msg).append(el('p', { class: 'aviso ok' }, 'Contraseña actualizada.')); } catch (e) { vaciar(msg).append(el('p', { class: 'aviso error' }, mensajeError(e))); } } }, 'Actualizar'), msg),
     el('div', { id: 'equipos-zona' }),
+    seccionPrivacidad(),
     RELE ? null : el('p', { class: 'ayuda nota' }, el('a', { href: '/?web=1' }, 'Abrir la versión web (monitoreo completo)')),
-    el('button', { class: 'boton', type: 'button', onclick: () => { clearInterval(temporizador); conocidas = null; datos = null; cerrarTodo(); cerrarSesion(); } }, 'Cerrar sesión'));
+    el('button', { class: 'boton', type: 'button', onclick: () => { clearInterval(temporizador); conocidas = null; datos = null; cerrarTodo(); cerrarSesion(); } }, ICO('salir', 'ico-btn'), 'Cerrar sesión'));
   seccionEquipos().then((x) => { const z = document.getElementById('equipos-zona'); if (z) z.append(x); });
 }
 

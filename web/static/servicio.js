@@ -249,19 +249,19 @@ function graficoDias(serie) {                                         // barras 
 async function vEstadisticas(zona) {
   const dias = Number(zona.dataset.dias || 30), e = await api.get(`/estadisticas${qs({ dias })}`), m = e.mantenciones;
   const selDias = el('select', { onchange: (ev) => { zona.dataset.dias = ev.target.value; vEstadisticas(zona); } }, [7, 30, 90, 180].map((d) => el('option', { value: d, selected: d === dias }, `Últimos ${d} días`)));
-  const bloqueMant = el('section', { class: 'card-informe' }, el('h4', {}, 'Servicio técnico'),
-    el('div', { class: 'kpis' }, kpi('Solicitudes', m.total, null, 'visita-tecnico'), kpi('Abiertas ahora', m.abiertas, m.en_bolsa ? `${m.en_bolsa} en la bolsa` : null), kpi('Realizadas', m.completadas), kpi('Canceladas', m.canceladas),
-      kpi('Respuesta media', minTxt(m.respuesta_min), 'hasta que se acepta'), kpi('Resolución media', minTxt(m.resolucion_min), 'hasta que se cierra')),
+  const bloqueMant = el('section', { class: 'card-informe' }, el('h4', {}, ICO('servicio-tecnico', 'ico-btn'), 'Servicio técnico'),
+    el('div', { class: 'kpis' }, kpi('Solicitudes', m.total, null, 'visita-tecnico'), kpi('Abiertas ahora', m.abiertas, m.en_bolsa ? `${m.en_bolsa} en la bolsa` : null, 'pendiente'), kpi('Realizadas', m.completadas, null, 'realizadas'), kpi('Canceladas', m.canceladas, null, 'canceladas'),
+      kpi('Respuesta media', minTxt(m.respuesta_min), 'hasta que se acepta', 'respuesta-media'), kpi('Resolución media', minTxt(m.resolucion_min), 'hasta que se cierra', 'resolucion-media')),
     el('div', { class: 'dos-col' }, el('div', {}, el('h5', {}, 'Cómo terminaron'), barrasH(m.por_resolucion)), el('div', {}, el('h5', {}, 'Qué se pidió'), barrasH(m.por_accion)), el('div', {}, el('h5', {}, 'Tipo de falla'), barrasH(m.por_tipo))));
   vaciar(zona);
   if (e.rol === 'tecnico') return zona.append(el('div', { class: 'barra-filtros' }, el('label', { class: 'campo filtro-sensores' }, el('span', {}, 'Período'), selDias)), bloqueMant);
   const k = e.kpis, d = e.dispositivos, auto = k.resueltas ? Math.round((100 * k.automaticas) / k.resueltas) : null;
   zona.append(el('div', { class: 'barra-filtros' }, el('label', { class: 'campo filtro-sensores' }, el('span', {}, 'Período'), selDias)),
-    el('div', { class: 'kpis' }, kpi('Alertas', k.alertas, `${k.abiertas} sin resolver`, 'alertas-abiertas'), kpi('Resueltas', k.resueltas, auto == null ? null : `${auto} % solas`, 'resueltas'), kpi('Tiempo de respuesta', minTxt(k.respuesta_min), 'hasta reconocerla'),
-      kpi('Tiempo de resolución', minTxt(k.resolucion_min)), kpi('Soluciones cuestionadas', k.cuestionadas, 'la medición no las respaldó'), kpi('Cortes de comunicación', k.cortes, null, 'perdio-comunicacion'), kpi('Movimientos de equipos', k.movimientos),
+    el('div', { class: 'kpis' }, kpi('Alertas', k.alertas, `${k.abiertas} sin resolver`, 'alertas-abiertas'), kpi('Resueltas', k.resueltas, auto == null ? null : `${auto} % solas`, 'resueltas'), kpi('Tiempo de respuesta', minTxt(k.respuesta_min), 'hasta reconocerla', 'tiempo-respuesta'),
+      kpi('Tiempo de resolución', minTxt(k.resolucion_min), null, 'tiempo-resolucion'), kpi('Soluciones cuestionadas', k.cuestionadas, 'la medición no las respaldó', 'soluciones-cuestionadas'), kpi('Cortes de comunicación', k.cortes, null, 'perdio-comunicacion'), kpi('Movimientos de equipos', k.movimientos, null, 'movimientos-equipos'),
       kpi('Dispositivos en línea', `${d.en_linea} de ${d.total}`, `${d.sin_comunicacion} sin comunicación · ${d.con_gps} con GPS`, 'dispositivos-en-linea')),
-    el('section', { class: 'card-informe' }, el('h4', {}, 'Alertas por día'), graficoDias(e.serie)),
-    el('div', { class: 'dos-col' }, el('section', { class: 'card-informe' }, el('h4', {}, 'Por tipo'), barrasH(e.por_tipo), el('h5', {}, 'Por severidad'), barrasH(e.por_severidad)),
-      el('section', { class: 'card-informe' }, el('h4', {}, 'Cultivos con más alertas'), barrasH(e.por_cultivo)),
-      el('section', { class: 'card-informe' }, el('h4', {}, 'Dispositivos con más cortes'), barrasH(e.cortes_por_dispositivo, 'Ningún corte en este período.'))), bloqueMant);
+    el('section', { class: 'card-informe' }, el('h4', {}, ICO('resumen-alertas', 'ico-btn'), 'Alertas por día'), graficoDias(e.serie)),
+    el('div', { class: 'dos-col' }, el('section', { class: 'card-informe' }, el('h4', {}, ICO('por-tipo', 'ico-btn'), 'Por tipo'), barrasH(e.por_tipo), el('h5', {}, ICO('por-severidad', 'ico-btn'), 'Por severidad'), barrasH(e.por_severidad)),
+      el('section', { class: 'card-informe' }, el('h4', {}, ICO('cultivos-mas-alertas', 'ico-btn'), 'Cultivos con más alertas'), barrasH(e.por_cultivo)),
+      el('section', { class: 'card-informe' }, el('h4', {}, ICO('dispositivos-mas-cortes', 'ico-btn'), 'Dispositivos con más cortes'), barrasH(e.cortes_por_dispositivo, 'Ningún corte en este período.'))), bloqueMant);
 }

@@ -92,6 +92,17 @@ def depurar():
         if s.get("expira", 0) < ahora - 7 * 86_400_000:
             c.update({f"sesiones/{h}": None, f"sesiones_usuario/{s['uid']}/{h}": None})
     notificaciones.depurar()
+    try:
+        from core import diccionario
+        diccionario.actualizar()
+    except Exception:  # noqa: BLE001
+        log.exception("No se pudo actualizar el diccionario")
+    try:
+        from core import respaldo
+        if respaldo.respaldo_diario_pendiente():
+            respaldo.crear()
+    except Exception:  # noqa: BLE001
+        log.exception("No se pudo crear el respaldo diario")
     dias = repo.parametro_int("retencion_historicos_dias", 0)
     if dias > 0:
         corte = clave_ms(ahora - dias * 86_400_000)

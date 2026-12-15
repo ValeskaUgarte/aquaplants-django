@@ -300,6 +300,9 @@ function botonPedirTecnico(ctx = {}, clase = 'boton-secundario boton-tec', etiqu
 
 /*  Orden de trabajo del técnico: por qué lo llamaron, adónde ir, avance de la visita y el informe con el que se cierra  */
 const PASOS_OT = ['Recibida', 'Aceptada', 'En camino', 'En el lugar', 'Informe'];
+const ICONOS_PASO_OT = ['pendiente', 'mantencion-aceptada', 'en-camino', 'llego-equipo', 'mantencion-realizada'];
+const ICONOS_TIPO_MANTENCION = { tecnico: 'visita-tecnico', bateria: 'otra-mantencion', dispositivo: 'cambio-dispositivo', configuracion: 'configuracion', componente: 'otra-mantencion', sensor: 'sensores', red: 'revision-red', otro: 'otra-mantencion' };
+const iconoTipoMantencion = (m) => ICO(ICONOS_TIPO_MANTENCION[m.tipo] || 'otra-mantencion', 'ico-btn');
 const pasoOT = (m) => (m.estado === 'completada' ? 5 : m.estado === 'pendiente' ? 1 : { aceptada: 2, en_camino: 3, en_sitio: 4 }[m.progreso || 'aceptada']);
 const CONEXION_TXT = { en_linea: 'en línea', sin_comunicacion: 'sin comunicación', sin_datos: 'sin datos' };
 function informeVisita(m) {
@@ -319,11 +322,11 @@ function ordenTrabajo(m, alTerminar) {
   };
   const btn = (txt, f, extra = '', icono = null) => el('button', { type: 'button', class: `ot-btn ${extra}`.trim(), onclick: f }, icono ? ICO(icono, 'ico-btn') : null, txt);
   const cabecera = el('header', { class: 'ot-cab' }, ICO('visita-tecnico', 'ico-ot'),
-    el('div', { class: 'ot-titulo' }, el('strong', {}, m.tipo_texto), el('span', { class: 'suave' }, m.accion_texto || '')),
+    el('div', { class: 'ot-titulo' }, iconoTipoMantencion(m), el('strong', {}, m.tipo_texto), el('span', { class: 'suave' }, m.accion_texto || '')),
     el('div', { class: 'ot-chips' }, el('span', { class: `ot-chip e-${m.estado}` }, m.estado_texto),
       m.en_bolsa ? el('span', { class: 'ot-chip bolsa' }, 'Disponible para cualquier técnico') : m.tecnico_id === yo && abierta ? el('span', { class: 'ot-chip mia' }, 'Asignada a ti') : null));
   const paso = pasoOT(m);
-  const pasos = m.estado === 'cancelada' ? null : el('ol', { class: 'ot-pasos' }, PASOS_OT.map((t, i) => el('li', { class: i + 1 < paso ? 'hecho' : i + 1 === paso ? 'actual' : '' }, el('span', { class: 'ot-punto' }, i + 1 < paso ? '✓' : i + 1), t)));
+  const pasos = m.estado === 'cancelada' ? null : el('ol', { class: 'ot-pasos' }, PASOS_OT.map((t, i) => el('li', { class: i + 1 < paso ? 'hecho' : i + 1 === paso ? 'actual' : '' }, el('span', { class: 'ot-punto' }, i + 1 < paso ? '✓' : i + 1), ICO(ICONOS_PASO_OT[i], 'ico-paso'), t)));
   const porque = el('section', { class: 'ot-bloque' }, el('h5', {}, '¿Por qué te llamaron?'),
     al && al.mensaje ? el('p', { class: 'ot-alerta' }, el('span', { class: `ot-chip sev-${al.severidad || 'advertencia'}` }, al.severidad === 'critica' ? 'Crítica' : 'Advertencia'), ' ', al.mensaje)
       : el('p', { class: 'suave' }, 'Pedido directo, sin alerta: mantención, retiro o reemplazo del equipo.'),
@@ -387,7 +390,7 @@ function cajaMantencion(m, alTerminar, clase = 'boton-secundario') {
     el('a', { href: enlaceRuta(m.ubicacion), target: '_blank', rel: 'noopener' }, 'Cómo llegar'), el('span', { class: 'suave' }, ` · posición ${m.ubicacion.origen === 'manual' ? 'indicada a mano' : 'del GPS'}, ${hace(m.ubicacion.actualizada_en)}`))
     : (m.dispositivo ? el('div', { class: 'meta suave' }, 'Este dispositivo todavía no ha informado su posición.') : null);
   const caja = el('div', { class: `mantencion ${m.estado}` },
-    el('div', { class: 'mantencion-cab' }, el('strong', {}, `🔧 ${m.tipo_texto}`), el('span', {}, el('span', { class: 'etiqueta m-accion' }, m.accion_texto || ''), ' ', el('span', { class: `etiqueta m-${m.estado}` }, m.estado_texto))),
+    el('div', { class: 'mantencion-cab' }, el('strong', {}, iconoTipoMantencion(m), ` ${m.tipo_texto}`), el('span', {}, el('span', { class: 'etiqueta m-accion' }, m.accion_texto || ''), ' ', el('span', { class: `etiqueta m-${m.estado}` }, m.estado_texto))),
     m.dispositivo ? el('div', { class: 'meta' }, [m.instalacion, m.cultivo, m.dispositivo ? `Dispositivo ${m.dispositivo}` : null].filter(Boolean).join(' · '), m.direccion ? el('div', { class: 'suave' }, `Dirección: ${m.direccion}`) : null) : null,
     enlaces,
     el('div', { class: 'meta suave' }, `Pedida por ${m.creada_por || '—'}${m.solicitante && m.solicitante.email ? ` (${m.solicitante.email})` : ''} · ${fechaHora(m.creada_en)}`
@@ -697,6 +700,33 @@ function campana(alElegir, clase = '') {
   document.addEventListener('click', (e) => { if (!caja.contains(e.target)) panel.classList.add('oculto'); });
   pintar();
   return caja;
+}
+
+/* Mis datos personales (Ley 19.628 / Ley 21.719): descargar lo que se guarda y, para clientes, eliminar la cuenta. */
+function seccionPrivacidad() {
+  const msg = el('div', {}), vista = el('pre', { class: 'datos-personales oculto', tabindex: 0, 'aria-label': 'Mis datos personales' });
+  const bajar = el('button', { class: 'boton sec', type: 'button', onclick: async () => {
+    try {
+      const d = await api.get('/mis-datos');
+      const texto = JSON.stringify(d, null, 2);
+      vista.textContent = texto; vista.classList.remove('oculto');
+      try { const a = el('a', { href: URL.createObjectURL(new Blob([texto], { type: 'application/json' })), download: 'mis-datos-aquaplants.json' }); document.body.append(a); a.click(); a.remove(); } catch (e) { /* en la app se ve en pantalla */ }
+      vaciar(msg).append(aviso('ok', 'Estos son los datos que el sistema guarda de ti.'));
+    } catch (e) { vaciar(msg).append(aviso('error', mensajeError(e))); }
+  } }, 'Ver y descargar mis datos');
+  const partes = [el('h3', {}, 'Mis datos personales'),
+    el('p', { class: 'ayuda' }, 'Guardamos tu nombre, correo, tus equipos y tus solicitudes para entregarte el servicio. Tienes derecho a ver y llevarte esos datos. Las contraseñas se guardan cifradas.'), bajar, vista, msg];
+  if (esCliente()) {
+    const pass = el('input', { type: 'password', placeholder: 'Tu contraseña', autocomplete: 'current-password' });
+    const conf = el('input', { type: 'text', placeholder: 'Escribe ELIMINAR', autocomplete: 'off' });
+    const m2 = el('div', {});
+    partes.push(el('h3', {}, 'Eliminar mi cuenta'),
+      el('p', { class: 'ayuda' }, 'Borra tu nombre, correo y contraseña y desactiva tus equipos. No se puede deshacer.'), el('p', {}, pass), el('p', {}, conf),
+      el('button', { class: 'boton peligro', type: 'button', onclick: async () => {
+        try { await api.post('/mi-cuenta/eliminar', { password: pass.value, confirmacion: conf.value }); location.reload(); } catch (e) { vaciar(m2).append(aviso('error', mensajeError(e))); }
+      } }, 'Eliminar mi cuenta'), m2);
+  }
+  return el('section', { class: 'panel-form tarjeta' }, partes);
 }
 
 /* Equipos vinculados a la cuenta (Mi cuenta). */

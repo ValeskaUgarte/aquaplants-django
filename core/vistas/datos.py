@@ -6,7 +6,7 @@ from django.http import JsonResponse
 from core import alertas, repo, seguridad
 from core.http import ErrorApi, ruta, sin_contenido, ip_cliente, invalido
 from core.rtdb import ErrorRTDB, rtdb
-from core.util import ahora_ms, clave_ms
+from core.util import ahora_ms, clave_ms, med_valor
 
 _micro = {}
 
@@ -107,7 +107,7 @@ def mediciones(request):
         raise invalido("'minutos' debe ser un entero.")
     desde = clave_ms(ahora_ms() - minutos * 60_000)
     filas = rtdb().rango(f"mediciones/{sk}", desde=desde, ultimos=4000)
-    puntos = [(int(k), v["v"]) for k, v in filas]
+    puntos = [(int(k), med_valor(v)) for k, v in filas]
     n = len(puntos)
     if n > 240:                                             # promedios por tramo: gráficos livianos
         reducidos = []

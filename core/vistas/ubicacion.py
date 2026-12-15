@@ -44,7 +44,7 @@ def trayecto(request, pk):
         limite = max(1, min(500, int(request.GET.get("limite", 100))))
     except ValueError:
         limite = 100
-    puntos = [{"lat": v["lat"], "lng": v["lng"], "precision": v.get("p"), "origen": v.get("o"), "en": iso(int(k.split("_")[0]))}
+    puntos = [{"lat": v["lat"], "lng": v["lng"], "precision": v.get("precision", v.get("p")), "origen": v.get("origen", v.get("o")), "en": iso(int(k.split("_")[0]))}
               for k, v in rtdb().rango(f"ubicaciones/{pk}", ultimos=limite)]
     return JsonResponse({"dispositivo": d["codigo"], "puntos": puntos})
 

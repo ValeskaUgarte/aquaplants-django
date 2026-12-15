@@ -17,10 +17,10 @@ dispositivo* viene. El sistema lo exige (no deja asignar un segundo dispositivo 
 
 | Instalación | Cultivo | Dispositivo | Plantas | Niveles normales simulados (caudal · nutrientes · luz) |
 | --- | --- | --- | --- | --- |
-| Invernadero Norte | Lechuga | AQB-01 | 4 | 2,0 L/min · 700 ppm · 14 h |
-| Invernadero Norte | Albahaca | AQB-02 | 3 | 2,4 L/min · 900 ppm · 16 h |
-| Invernadero Sur | Tomate cherry | AQB-03 | 3 | 3,2 L/min · 1500 ppm · 14 h |
-| Invernadero Sur | Frutilla | AQB-04 | 3 | 2,2 L/min · 1100 ppm · 12 h |
+| Invernadero Norte | Lechuga | AQB-01 | 4 | pH 5,0–7,0 · EC 1,5–2,5 mS/cm · 14–17 h |
+| Invernadero Norte | Albahaca | AQB-02 | 3 | pH 5,5–6,5 · EC 1,1–1,6 mS/cm · 16 h |
+| Invernadero Sur | Tomate cherry | AQB-03 | 3 | pH 5,5–6,5 · EC 1,6–4,2 mS/cm · 15 h |
+| Invernadero Sur | Frutilla | AQB-04 | 3 | pH 6,0 · EC 1,8–2,0 mS/cm · 12–16 h |
 
 Cada cultivo tiene sus **propias reglas de alerta** (por ejemplo, 1,9 L/min es normal para la lechuga pero es caudal bajo
 para el tomate). Los valores son de referencia pedagógica, no recomendaciones agronómicas.
@@ -104,7 +104,7 @@ usar datos móviles o cualquier WiFi. Las reglas de Firebase necesarias se publi
 ```bash
 python manage.py test core
 ```
-67 pruebas: relé por Firebase, fallas simuladas, flujo de «sin comunicación», autenticación, 2FA, política de contraseñas, roles y alcance, regla de un dispositivo por cultivo, ingesta
+107 pruebas: relé por Firebase, fallas simuladas, flujo de «sin comunicación», autenticación, 2FA, política de contraseñas, roles y alcance, regla de un dispositivo por cultivo, ingesta
 firmada (firma, nonce, rechazos, duplicados, diferidos, fuera de orden), alertas con cultivo y umbrales propios,
 monitor y eventos, histórico, comparación, carga manual, auditoría, simulación, interfaces, descubrimiento para la app y
 compatibilidad con la API REST de Firebase. Corren contra el servidor local compatible; la conexión con la nube se valida con tu proyecto.
@@ -135,3 +135,17 @@ viaja a Firebase por internet, por lo que es algo más lenta que en modo local. 
 contadores por hora (aproximado a la hora). Sin parámetro de retención no se borran históricos: con la simulación
 encendida la base crece unos 15 MB por día; fija `retencion_historicos_dias` en Administración → Parámetros si la usas
 mucho tiempo con Firebase gratuito.
+
+## Valores por cultivo, base legible y cliente demo
+* Los umbrales de cada cultivo salen del informe «Evaluación 3: Implementación» (`REFERENCIAS` en `core/management/commands/seed_demo.py`). Unidades: EC en mS/cm, luz en PPFD (µmol/m²/s), N-P-K en mg/L, consumo en mL/planta/día. Caudal, amoníaco, CO₂ y nivel del estanque son solo simulación.
+* Al encender el servidor, una base ya existente se actualiza sola (una vez): valores del informe y fechas/nombres legibles en Firebase (`_migraciones/*`). Para repetirlo a mano: `python manage.py legibilizar_base`.
+* Cliente demo ya registrado: `cliente@aquaplants.demo` (clave en `data/credenciales-demo.txt` o `AQ_DEMO_PASSWORD`). El comando `python manage.py usuarios_demo` explica cómo entrar.
+
+## Documentación de cierre (Evaluación 4)
+* `docs/plan-mantencion.md`: tipos de mantención, roles, calendario, errores, actualizaciones, escalabilidad, respaldo y recuperación, indicadores.
+* `docs/normativas-estandares.md`: datos personales (Ley 19.628/21.719), ISO 27001, OWASP, WCAG 2.1 AA y lo que aún falta.
+* `docs/guion-demo-y-defensa.md`: guion de la demostración, cifras de resultados y preguntas probables.
+* `CHANGELOG.md`: historial de versiones.
+* Respaldo: `python manage.py respaldo` (también corre solo cada 24 h); restaurar con `--restaurar ARCHIVO --confirmar`.
+* Accesibilidad: `tools/auditoria_accesibilidad.js` (axe-core con Playwright).
+* Mis datos: en «Mi cuenta», ver y descargar mis datos; los clientes también pueden eliminar su cuenta.

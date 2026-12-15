@@ -26,6 +26,38 @@ def ms_a_iso(ms) -> str:
     return datetime.fromtimestamp(ms / 1000, timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def es_ms(x):
+    """¿Parece un instante en milisegundos Unix (años 2014 a 2099)?"""
+    return isinstance(x, int) and not isinstance(x, bool) and 1_400_000_000_000 <= x <= 4_100_000_000_000
+
+
+def fecha_legible(ms):
+    """ms -> «2026-11-23 01:25:00» en hora de Chile (así se ve la fecha en Firebase)."""
+    from zoneinfo import ZoneInfo
+    return datetime.fromtimestamp(ms / 1000, ZoneInfo("America/Santiago")).strftime("%Y-%m-%d %H:%M:%S")
+
+
+# Lectura de registros con nombres nuevos (valor, estado_conexion, origen, medido_en) o con los antiguos (v, e, o, ts, conexion).
+def med_valor(m):
+    return m["valor"] if "valor" in m else m["v"]
+
+
+def med_estado(m):
+    return m.get("estado_conexion", m.get("e", "conectado"))
+
+
+def med_origen(m, defecto=None):
+    return m.get("origen", m.get("o", defecto))
+
+
+def ult_ts(u):
+    return u["medido_en"] if "medido_en" in u else u["ts"]
+
+
+def ult_estado(u):
+    return u.get("estado_conexion", u.get("conexion"))
+
+
 def iso(ms):
     """ms -> ISO 8601, o None si no hay valor."""
     return ms_a_iso(ms) if ms else None

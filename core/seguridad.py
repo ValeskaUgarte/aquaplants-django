@@ -252,7 +252,7 @@ def _canonico(v) -> str:
 
 
 def _hash_registro(prev: str, reg: dict) -> str:
-    return sha256_hex(prev + _canonico({k: v for k, v in reg.items() if k not in ("prev", "hash")}))
+    return sha256_hex(prev + _canonico({k: v for k, v in reg.items() if k not in ("prev", "hash") and not k.endswith("_legible")}))     # la fecha legible es solo para leer, no se firma
 
 
 def registrar_auditoria(*, usuario_id=None, accion, entidad=None, entidad_id=None, ip=None, detalle=None):

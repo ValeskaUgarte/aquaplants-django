@@ -17,7 +17,7 @@ from core.http import (Campo, ErrorApi, booleano, conflicto, exigir_acceso_insta
 from core.ingesta import procesar_lote
 from core.vistas.mantencion import mantencion_publica
 from core.rtdb import rtdb
-from core.util import ahora_ms, clave_ms, iso, iso_a_ms
+from core.util import ahora_ms, clave_ms, iso, iso_a_ms, med_estado, med_valor, ult_estado, ult_ts
 
 A_CARGO = ("encargado_cultivo", "cliente", "supervisor", "administrador")          # quienes atienden las alertas
 SIN_SUPERIOR = ("supervisor", "administrador", "cliente")                       # nadie por encima que apruebe: su revisión es la definitiva
@@ -108,8 +108,8 @@ def _estado_instalacion(iid):
             "tipo_variable": t["tipo_variable"], "unidad": t["unidad"], "cultivo": cult.get(d.get("cultivo_id"), {}).get("nombre"), "cultivo_id": d.get("cultivo_id"),
             "dispositivo_codigo": d["codigo"], "dispositivo_nombre": d["nombre"], "estado_conexion": d.get("estado_conexion", "sin_datos"),
             "ultima_comunicacion": iso(d.get("ultima_comunicacion")), "calidad_enlace": d.get("calidad_enlace"),
-            "valor": u["valor"] if u else None, "medido_en": iso(u["ts"]) if u else None,
-            "medicion_conexion": u["conexion"] if u else None, "alertas_abiertas": abiertas.get(s["id"], 0)})
+            "valor": u["valor"] if u else None, "medido_en": iso(ult_ts(u)) if u else None,
+            "medicion_conexion": ult_estado(u) if u else None, "alertas_abiertas": abiertas.get(s["id"], 0)})
     return sorted(filas, key=lambda f: (f["dispositivo_codigo"], f["codigo"]))
 
 
@@ -129,9 +129,9 @@ def mediciones(request):
     bucket = _elegir_bucket(desde, hasta, str(request.GET.get("agregacion", "auto")))
     filas = _leer_mediciones(sid, desde, hasta)
     if bucket is None:
-        puntos = [{"t": iso(t_), "valor": v["v"], "estado_conexion": v.get("e", "conectado")} for t_, v in filas[-5000:]]
+        puntos = [{"t": iso(t_), "valor": med_valor(v), "estado_conexion": med_estado(v)} for t_, v in filas[-5000:]]
     else:
-        puntos = _agregar([(t_, v["v"]) for t_, v in filas], bucket)
+        puntos = _agregar([(t_, med_valor(v)) for t_, v in filas], bucket)
     return JsonResponse({"sensor": {"id": sid, "codigo": s["codigo"], "tipo": t["nombre"], "unidad": t["unidad"]},
                          "desde": iso(desde), "hasta": iso(hasta), "bucket_segundos": bucket, "puntos": puntos})
 
@@ -505,7 +505,7 @@ def comparacion(request):
         unidades[clave] = t["unidad"]
         nombres[clave] = (f"{cult[clave]['nombre']} · {d['codigo']} ({inst[d['instalacion_id']]['nombre']})"
                           if clave in cult else inst[d["instalacion_id"]]["nombre"])
-        grupos[clave] += [(ms, v["v"]) for ms, v in _leer_mediciones(s["id"], desde, hasta)]
+        grupos[clave] += [(ms, med_valor(v)) for ms, v in _leer_mediciones(s["id"], desde, hasta)]
     salida = []
     for clave in sorted(unidades, key=lambda k: nombres[k].lower()):
         datos = sorted(grupos.get(clave, []))

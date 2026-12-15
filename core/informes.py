@@ -17,7 +17,7 @@ from core import repo
 from core.vistas.mantencion import ACCIONES as ACCIONES_MANT, ESTADOS as ESTADOS_MANT, RESOLUCIONES, TIPOS as TIPOS_MANT
 from core.http import ErrorApi
 from core.rtdb import rtdb
-from core.util import ahora_ms, clave_ms
+from core.util import ahora_ms, clave_ms, med_estado, med_origen, med_valor
 
 ZONA = ZoneInfo("America/Santiago")
 TOPE_LECTURA = 4_000_000      # mediciones que se leen de la base por informe (se procesan por tramos, sin guardarlas todas en memoria)
@@ -115,7 +115,7 @@ def _procesar_sensor(sid, desde, hasta, bucket, usado, con_filas, cupo):
             t = int(k)
             if t >= hasta:
                 continue
-            x = v["v"]
+            x = med_valor(v)
             est["n"] += 1; est["suma"] += x; est["ultimo"], est["ultima_t"] = x, t
             if x < est["min"]:
                 est["min"] = x
@@ -164,8 +164,8 @@ def _medir(sensores, f, bucket, tope, con_filas):
         resumen.append([s["instalacion"], s["cultivo"], s["dispositivo"], s["variable"], s["unidad"], n, est["min"] if n else None,
                         est["suma"] / n if n else None, est["max"] if n else None, est["ultimo"], _local(est["ultima_t"]) if n else None])
         if bucket is None:
-            filas += [[_local(t), s["instalacion"], s["cultivo"], s["dispositivo"], s["codigo"], s["variable"], v["v"], s["unidad"],
-                       {"diferido": "Diferido"}.get(v.get("e"), "Conectado"), v.get("o", "dispositivo")] for t, v in crudas]
+            filas += [[_local(t), s["instalacion"], s["cultivo"], s["dispositivo"], s["codigo"], s["variable"], med_valor(v), s["unidad"],
+                       {"diferido": "Diferido"}.get(med_estado(v), "Conectado"), med_origen(v, "dispositivo")] for t, v in crudas]
         else:
             filas += [[_local(k * 1000), s["instalacion"], s["cultivo"], s["dispositivo"], s["codigo"], s["variable"], g[0] / g[3], g[1], g[2], g[3], s["unidad"]]
                       for k, g in sorted(grupos.items())]

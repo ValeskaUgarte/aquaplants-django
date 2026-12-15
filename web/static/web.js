@@ -23,7 +23,7 @@ function armar() {
       el('nav', { 'aria-label': 'Principal', id: 'menu' }, enlaces.filter((e) => e[2]).map(([h, t, , ico]) => el('a', { href: h, 'data-h': h }, ICO(ico, 'ico-nav'), t)),
         rol === 'administrador' ? el('a', { href: '/admin', class: 'externo' }, ICO('consola-django', 'ico-nav'), 'Consola Django ↗') : null),
       el('div', { class: 'usuario' }, el('strong', {}, u.nombre), el('span', {}, ROL[rol]),
-        el('button', { type: 'button', class: 'boton-texto', onclick: () => { clearInterval(temporizador); cerrarSesion(); } }, 'Cerrar sesión'))),
+        el('button', { type: 'button', class: 'boton-texto', onclick: () => { clearInterval(temporizador); cerrarSesion(); } }, ICO('salir', 'ico-btn'), 'Cerrar sesión'))),
     el('div', { class: 'principal' },
       el('header', { class: 'barra-superior' }, el('span', { class: 'barra-titulo' }, 'AquaPlants'),
         el('div', { class: 'barra-usuario', title: u.email || '' }, el('strong', {}, u.nombre), el('span', { class: 'chip-rol' }, ROL[rol]))),
@@ -95,9 +95,9 @@ async function vPanel(cont) {
     const t = d.totales, todos = d.instalaciones.flatMap((i, k) => i.cultivos.map((c) => ({ c, i, k })));
     vaciar(zona).append(
       encabezado('Panel general', botonPedirTecnico({ alTerminar: cargar }), el('span', { class: 'insignia' }, `Base de datos: ${d.modo_bd === 'firebase' ? 'Firebase Realtime Database' : 'modo local'}`)),
-      el('dl', { class: 'indicadores' },
+      el('div', { class: 'indicadores' },
         [['Instalaciones', t.instalaciones, 'instalaciones-kpi'], ['Dispositivos en línea', `${t.en_linea} de ${t.dispositivos}`, 'dispositivos-en-linea'], ['Sin comunicación', t.sin_comunicacion, 'sin-comunicacion'],
-          ['Alertas abiertas', t.alertas_abiertas, 'alertas-abiertas'], ['Mediciones (24 h)', fmt(t.mediciones_24h, 0), 'mediciones-24h']].map(([k, v, ico]) => el('div', { class: 'ind' }, ICO(ico, 'ico-kpi'), el('div', {}, el('dt', {}, k), el('dd', {}, v))))),
+          ['Alertas abiertas', t.alertas_abiertas, 'alertas-abiertas'], ['Mediciones (24 h)', fmt(t.mediciones_24h, 0), 'mediciones-24h']].map(([k, v, ico]) => el('div', { class: 'ind' }, ICO(ico, 'ico-kpi'), el('div', {}, el('div', { class: 'dt' }, k), el('div', { class: 'dd' }, v))))),
       todos.length ? el('div', { class: 'cultivos' }, todos.map(({ c, i, k }) => tarjetaCultivo(c, estados[k].filter((e) => e.cultivo_id === c.id), i.id, d.instalaciones.length > 1 ? i : null)))
         : d.instalaciones.length ? el('p', { class: 'ayuda' }, 'Tus instalaciones aún no tienen cultivos con dispositivo.') : null,
       !d.instalaciones.length ? el('p', { class: 'ayuda' }, 'No tienes instalaciones asignadas. Solicita acceso a un administrador.') : null);
@@ -294,7 +294,7 @@ async function vCuenta() {
   pintar2fa(!!u.totpActivo);
   vaciar(z).append(encabezado('Mi cuenta'), el('dl', { class: 'ficha' }, [['Nombre', u.nombre], ['Correo', u.email], ['Rol', ROL[u.rol]]].map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v)))),
     el('section', { class: 'panel-form' }, el('h3', {}, 'Cambiar contraseña'), el('p', { class: 'ayuda' }, 'Mínimo 12 caracteres, con mayúscula, minúscula, número y símbolo.'), cambiar),
-    el('section', { class: 'panel-form' }, el('h3', {}, 'Segundo factor de autenticación'), msg2, zona2fa), await seccionEquipos());
+    el('section', { class: 'panel-form' }, el('h3', {}, 'Segundo factor de autenticación'), msg2, zona2fa), await seccionEquipos(), seccionPrivacidad());
 }
 
 /*  Simulación (administrador) */

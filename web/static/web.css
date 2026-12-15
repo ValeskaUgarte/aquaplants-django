@@ -2,7 +2,7 @@
    1. VARIABLES Y BASE
    ========================================================= */
 :root { --fondo:#eef2f5; --panel:#fff; --texto:#17262f; --suave:#5b6b75; --borde:#d9e1e6; --marca:#0b6e4f; --marca2:#0a4d3a;
-  --ok:#1b8a4b; --adv:#c98a00; --crit:#c62828; --nd:#8a97a0; --acento:#1565c0; }
+  --ok:#17753f; --adv:#8a5a00; --crit:#c62828; --nd:#5b6b75; --acento:#1565c0; }
 * { box-sizing: border-box; }
 body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--fondo); color:var(--texto); }
 h1,h2,h3,h4 { margin:0; }
@@ -144,8 +144,8 @@ fieldset { border:1px solid var(--borde); border-radius:8px; }
 .indicadores { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:.7rem; margin:0 0 1.2rem; }
 .indicadores.compactos { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .indicadores > div { background:var(--panel); border:1px solid var(--borde); border-radius:12px; padding:.7rem .9rem; border-left:5px solid var(--marca); }
-.indicadores dt { font-size:.8rem; color:var(--suave); }
-.indicadores dd { margin:0; font-size:1.55rem; font-weight:700; }
+.indicadores dt, .indicadores .dt { font-size:.8rem; color:var(--suave); }
+.indicadores dd, .indicadores .dd { margin:0; font-size:1.55rem; font-weight:700; }
 
 .ficha { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:.6rem; margin:0 0 1rem; }
 .ficha > div { background:var(--panel); border:1px solid var(--borde); border-radius:10px; padding:.6rem .8rem; }
@@ -371,3 +371,7 @@ tr:last-child td { border-bottom:0; }
 .barra-usuario { display:flex; align-items:center; gap:.6rem; min-width:0; }
 .barra-usuario strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .chip-rol { padding:.15rem .6rem; border-radius:999px; background:rgba(31,122,77,.14); color:#14603a; font-size:.85rem; white-space:nowrap; }
+
+/* Mis datos personales */
+.datos-personales { max-height:14rem; overflow:auto; background:#f4f7f6; border:1px solid var(--borde); border-radius:8px; padding:.6rem; font-size:.8rem; white-space:pre-wrap; word-break:break-word; }
+.boton.peligro { background:#a11d1d; color:#fff; border-color:#a11d1d; }

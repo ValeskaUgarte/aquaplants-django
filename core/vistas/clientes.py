@@ -73,6 +73,25 @@ def _mapa_entrega(disp, uid, iid, nombre_cultivo, ahora):
     return mapa, cid
 
 
+def crear_cliente(email, nombre, password, disp, nombre_cultivo=None, direccion=""):
+    """Crea la cuenta de un cliente particular, su instalación propia («Hogar de …») y le entrega el equipo. Devuelve (uid, código de instalación)."""
+    ahora, uid, iid = ahora_ms(), repo.nuevo_id(), repo.nuevo_id()
+    codigos = {i.get("codigo") for i in repo.col("instalaciones").values()}
+    codigo = next(c for c in (f"CLI-{secrets.token_hex(3).upper()}" for _ in range(50)) if c not in codigos)
+    mapa, _ = _mapa_entrega(disp, uid, iid, nombre_cultivo or "Mi cultivo", ahora)
+    mapa.pop(f"usuarios/{uid}/dispositivos/{disp['id']}"), mapa.pop(f"usuarios/{uid}/instalaciones/{iid}")     # van dentro del registro completo del usuario
+    mapa[f"instalaciones/{iid}"] = {"codigo": codigo, "nombre": f"Hogar de {nombre}", "descripcion": "Instalación de un cliente particular",
+                                    "ubicacion": direccion or "", "activa": True, "creada_en": ahora, "propietario_id": uid}
+    mapa[f"usuarios/{uid}"] = {"email": email, "nombre": nombre, "rol": "cliente", "hash": seguridad.hash_password(password), "activo": True,
+                               "intentos_fallidos": 0, "totp_activo": False, "creado_en": ahora, "ultimo_login": ahora,
+                               "instalaciones": {iid: True}, "dispositivos": {disp["id"]: True}}
+    mapa[f"indice_email/{repo.clave_email(email)}"] = uid
+    rtdb().update(mapa)
+    repo.invalidar()
+    seguridad.invalidar_cache_sesiones()
+    return uid, codigo
+
+
 @ruta(("POST",), sesion=False, limite="login")
 def registro(request):
     """Crea la cuenta de un cliente particular y le entrega su equipo. Inicia la sesión al terminar (igual que el ingreso)."""
@@ -85,21 +104,7 @@ def registro(request):
     disp = _buscar_para_activar(d["codigo_dispositivo"], d["clave_activacion"])
     if repo.usuario_por_email(d["email"]):
         raise conflicto("Ya existe una cuenta con ese correo. Ingresa con ella y usa «Nuevo dispositivo».")
-    ahora, uid, iid = ahora_ms(), repo.nuevo_id(), repo.nuevo_id()
-    codigos = {i.get("codigo") for i in repo.col("instalaciones").values()}
-    codigo = next(c for c in (f"CLI-{secrets.token_hex(3).upper()}" for _ in range(50)) if c not in codigos)
-    nombre = d["nombre"]
-    mapa, _ = _mapa_entrega(disp, uid, iid, d.get("nombre_cultivo") or "Mi cultivo", ahora)
-    mapa.pop(f"usuarios/{uid}/dispositivos/{disp['id']}"), mapa.pop(f"usuarios/{uid}/instalaciones/{iid}")     # van dentro del registro completo del usuario
-    mapa[f"instalaciones/{iid}"] = {"codigo": codigo, "nombre": f"Hogar de {nombre}", "descripcion": "Instalación de un cliente particular",
-                                    "ubicacion": d.get("direccion") or "", "activa": True, "creada_en": ahora, "propietario_id": uid}
-    mapa[f"usuarios/{uid}"] = {"email": d["email"], "nombre": nombre, "rol": "cliente", "hash": seguridad.hash_password(d["password"]), "activo": True,
-                               "intentos_fallidos": 0, "totp_activo": False, "creado_en": ahora, "ultimo_login": ahora,
-                               "instalaciones": {iid: True}, "dispositivos": {disp["id"]: True}}
-    mapa[f"indice_email/{repo.clave_email(d['email'])}"] = uid
-    rtdb().update(mapa)
-    repo.invalidar()
-    seguridad.invalidar_cache_sesiones()
+    uid, codigo = crear_cliente(d["email"], d["nombre"], d["password"], disp, d.get("nombre_cultivo"), d.get("direccion"))
     u = {**rtdb().get(f"usuarios/{uid}"), "id": uid}
     token, csrf = seguridad.crear_sesion(u, ip_cliente(request), request.META.get("HTTP_USER_AGENT", ""))
     seguridad.registrar_auditoria(usuario_id=uid, accion="cliente_registrado", entidad="usuario", entidad_id=uid, ip=ip_cliente(request),

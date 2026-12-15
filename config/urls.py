@@ -2,7 +2,7 @@ from django.conf import settings
 from django.urls import path, re_path
 from django.views.static import serve
 
-from core.vistas import auth, catalogo, clientes, estadisticas, informes, ingesta, documentacion, mantencion, notificaciones, operacion, simulacion, ubicacion, vinculacion, web
+from core.vistas import auth, catalogo, clientes, estadisticas, informes, ingesta, documentacion, mantencion, notificaciones, operacion, privacidad, simulacion, ubicacion, vinculacion, web
 from core.http import (Campo, ErrorApi, booleano, conflicto, exigir_acceso_instalacion, fecha_iso, instalaciones_visibles,
                        invalido, ip_cliente, no_encontrado, numero, id_valor, ruta, sin_contenido, texto, validar)
 
@@ -36,6 +36,8 @@ urlpatterns = [
     path("api/dispositivos/<str:pk>/rotar-secreto", catalogo.dispositivo_rotar_secreto),
     path("api/dispositivos/<str:pk>/clave-activacion", catalogo.dispositivo_clave_activacion),
     path("api/mis-dispositivos/vincular", clientes.vincular),
+    path("api/mis-datos", privacidad.mis_datos),                   # derecho de acceso/portabilidad (Ley 21.719)
+    path("api/mi-cuenta/eliminar", privacidad.eliminar_cuenta),   # derecho de supresión del cliente particular
     path("api/sensores", catalogo.sensores),
     path("api/sensores/<str:pk>", catalogo.sensor_detalle),
     path("api/reglas-alerta", catalogo.reglas),
