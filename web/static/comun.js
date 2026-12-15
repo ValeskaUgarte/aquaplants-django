@@ -106,7 +106,8 @@ async function pedir(metodo, ruta, cuerpo) {
     estado = r.status;
     datos = r.status === 204 ? null : await r.json().catch(() => null);
   }
-  if (estado === 401 && ruta !== '/auth/login' && AQ.alSalir && !AQ.enLogin) { AQ.mensajeLogin = 'Error 401: tu sesión venció o no está iniciada. Ingresa de nuevo.'; AQ.alSalir(); }
+  // Al abrir la app sin sesión, /auth/me responde 401 y simplemente se muestra el ingreso; el aviso solo aparece si había una sesión que se perdió.
+  if (estado === 401 && ruta !== '/auth/login' && AQ.alSalir && !AQ.enLogin) { if (AQ.usuario) AQ.mensajeLogin = 'Tu sesión venció. Ingresa de nuevo.'; AQ.alSalir(); }
   if (estado < 200 || estado >= 300) { const e = (datos && datos.error) || {}; throw new ErrorApi(e.mensaje || `Error ${estado}`, e.codigo, e.detalles, estado); }
   return archivo || datos;
 }
