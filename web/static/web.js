@@ -304,6 +304,7 @@ async function vSimulacion() {
   const cargar = async () => {
     const s = await api.get('/simulacion');
     const ejecutar = async (accion, extra, ok) => { try { await api.post('/simulacion/accion', { accion, ...(extra || {}) }); if (ok) mostrarAviso(ok, 'ok'); await cargar(); } catch (e) { mostrarAviso(mensajeError(e), 'error'); } };
+    const etiqueta = Object.fromEntries((s.escenarios || []).map((e) => [e.codigo, e.etiqueta]));   // nombre legible de cada falla (tabla «Falla actual»)
     if (!vSimulacion.disp || !s.dispositivos.some((d) => d.codigo === vSimulacion.disp)) vSimulacion.disp = s.dispositivos[0] && s.dispositivos[0].codigo;
     if (document.activeElement && document.activeElement.id === 'sim-disp') return;
     if (!s.disponible) { vaciar(z).append(encabezado('Simulación'), aviso('info', 'La simulación no está activa en este servidor (AQ_SIMULACION=0 o dispositivos reales conectados).')); return; }
